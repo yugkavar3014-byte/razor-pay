@@ -1,0 +1,173 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Represents an authorized store manager account for Fresh Bites.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the store manager.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified Google email address of the store manager.",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "description": "Fixed store manager role identifier.",
+          "enum": ["store_manager"],
+          "minLength": 5,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the manager profile was registered."
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "OrderRecord": {
+      "title": "OrderRecord",
+      "description": "Customer food order synced for real-time store manager recognition and kitchen fulfillment.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "description": "Unique order identifier (e.g. FB-12345).",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerUid": {
+          "type": "string",
+          "description": "UID of the authenticated user or store manager who recorded the order.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Full name of the customer placing the order.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "mobile": {
+          "type": "string",
+          "description": "10-digit Indian mobile number of the customer.",
+          "minLength": 10,
+          "maxLength": 15,
+          "pattern": "^[0-9]+$"
+        },
+        "orderType": {
+          "type": "string",
+          "description": "Fulfillment mode: doorstep delivery or self pickup.",
+          "enum": ["delivery", "pickup"],
+          "minLength": 6,
+          "maxLength": 16
+        },
+        "address": {
+          "type": "string",
+          "description": "Delivery address in Ahmedabad (empty string for store pickup).",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "specialInstructions": {
+          "type": "string",
+          "description": "Kitchen preparation or delivery instructions.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "itemsSummary": {
+          "type": "string",
+          "description": "Compact kitchen ticket line summary of ordered items and quantities.",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "itemCount": {
+          "type": "number",
+          "description": "Total quantity of items in the order."
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Order subtotal in INR before delivery and discount."
+        },
+        "deliveryFee": {
+          "type": "number",
+          "description": "Delivery fee in INR (0 or 35)."
+        },
+        "discount": {
+          "type": "number",
+          "description": "Coupon discount amount in INR."
+        },
+        "finalTotal": {
+          "type": "number",
+          "description": "Final payable amount in INR."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Selected payment method (cod or upi).",
+          "enum": ["cod", "upi"],
+          "minLength": 3,
+          "maxLength": 10
+        },
+        "status": {
+          "type": "string",
+          "description": "Current kitchen and delivery status of the order.",
+          "enum": ["received", "preparing", "out_for_delivery", "delivered"],
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the order was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the order status was last updated."
+        }
+      },
+      "required": [
+        "orderId",
+        "customerUid",
+        "customerName",
+        "mobile",
+        "orderType",
+        "address",
+        "specialInstructions",
+        "itemsSummary",
+        "itemCount",
+        "subtotal",
+        "deliveryFee",
+        "discount",
+        "finalTotal",
+        "paymentMethod",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminRecord"
+      },
+      "description": "Store manager role registry strictly restricted to the verified head of the store."
+    },
+    "/orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/OrderRecord"
+      },
+      "description": "Customer orders synced for live Store Manager kitchen operations and order status updates."
+    }
+  }
+}

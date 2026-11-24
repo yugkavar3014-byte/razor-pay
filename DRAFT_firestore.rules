@@ -1,0 +1,172 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Safety Net (Default-Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isStoreManagerEmail() {
+      return isVerifiedUser() && request.auth.token.email == 'yugkavar3014@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        isStoreManagerEmail() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprint: AdminRecord
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'createdAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.role is string && data.role.size() >= 5 && data.role.size() <= 32 && data.role == 'store_manager' &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: OrderRecord
+    function isValidOrderRecord(data) {
+      return data.keys().hasAll([
+          'orderId',
+          'customerUid',
+          'customerName',
+          'mobile',
+          'orderType',
+          'address',
+          'specialInstructions',
+          'itemsSummary',
+          'itemCount',
+          'subtotal',
+          'deliveryFee',
+          'discount',
+          'finalTotal',
+          'paymentMethod',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderId',
+          'customerUid',
+          'customerName',
+          'mobile',
+          'orderType',
+          'address',
+          'specialInstructions',
+          'itemsSummary',
+          'itemCount',
+          'subtotal',
+          'deliveryFee',
+          'discount',
+          'finalTotal',
+          'paymentMethod',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.orderId is string && data.orderId.size() >= 3 && data.orderId.size() <= 64 && data.orderId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.customerUid is string && data.customerUid.size() >= 1 && data.customerUid.size() <= 128 && data.customerUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        data.mobile is string && data.mobile.size() >= 10 && data.mobile.size() <= 15 && data.mobile.matches('^[0-9]+$') &&
+        data.orderType is string && data.orderType.size() >= 6 && data.orderType.size() <= 16 &&
+        (data.orderType == 'delivery' || data.orderType == 'pickup') &&
+        data.address is string && data.address.size() <= 300 &&
+        data.specialInstructions is string && data.specialInstructions.size() <= 300 &&
+        data.itemsSummary is string && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 1000 &&
+        data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 200 &&
+        data.subtotal is int && data.subtotal >= 0 && data.subtotal <= 100000 &&
+        data.deliveryFee is int && data.deliveryFee >= 0 && data.deliveryFee <= 500 &&
+        data.discount is int && data.discount >= 0 && data.discount <= 50000 &&
+        data.finalTotal is int && data.finalTotal >= 0 && data.finalTotal <= 100500 &&
+        data.paymentMethod is string && data.paymentMethod.size() >= 3 && data.paymentMethod.size() <= 10 &&
+        (data.paymentMethod == 'cod' || data.paymentMethod == 'upi') &&
+        data.status is string && data.status.size() >= 8 && data.status.size() <= 20 &&
+        (
+          data.status == 'received' ||
+          data.status == 'preparing' ||
+          data.status == 'out_for_delivery' ||
+          data.status == 'delivered'
+        ) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Connection test endpoint
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Store Manager Registry
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(adminId) &&
+        isValidAdminRecord(incoming()) &&
+        adminId == request.auth.uid &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update, delete: if false;
+    }
+
+    // Customer Orders Collection
+    match /orders/{orderId} {
+      allow get: if isVerifiedUser() && isValidId(orderId) && (
+        existing().customerUid == request.auth.uid || isAdmin()
+      );
+
+      // Cost-optimized list query: no get()/exists() calls inside allow list
+      allow list: if isVerifiedUser() && (
+        resource.data.customerUid == request.auth.uid || isStoreManagerEmail()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidOrderRecord(incoming()) &&
+        incoming().orderId == orderId &&
+        incoming().customerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().status == 'received' || isAdmin());
+
+      allow update: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidOrderRecord(incoming()) &&
+        incoming().orderId == existing().orderId &&
+        incoming().customerUid == existing().customerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        isAdmin();
+
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Fresh Bites - Food Ordering",
+  "description": "Premium online food ordering for Fresh Bites. Enjoy crispy samosas, artisan pizzas, gourmet burgers, loaded nachos, authentic momos, and refreshing beverages in Ahmedabad.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
