@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { FoodProvider, useFood, ConfirmedOrder } from './context/FoodContext.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { HeroSection } from './components/HeroSection.tsx';
@@ -133,6 +134,7 @@ export default function App() {
   return (
     <FoodProvider>
       <MainAppContent />
+      <Analytics />
     </FoodProvider>
   );
 }
